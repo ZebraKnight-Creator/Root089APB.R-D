@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Form": {
+      "title": "Form Schema",
+      "description": "An AI-generated form definition",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "fields": { "type": "array" },
+        "theme": { "type": "object" },
+        "submitButtonText": { "type": "string" },
+        "successMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "fields", "theme"]
+    },
+    "Submission": {
+      "title": "Form Submission",
+      "description": "Data collected from a form",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "formId": { "type": "string" },
+        "data": { "type": "object" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "userId": { "type": "string" }
+      },
+      "required": ["formId", "data", "submittedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Profiles for registered users"
+    },
+    "/forms/{formId}": {
+      "schema": "Form",
+      "description": "Publicly accessible form definitions created by users"
+    },
+    "/forms/{formId}/submissions/{submissionId}": {
+      "schema": "Submission",
+      "description": "Responses submitted to a specific form"
+    }
+  }
+}

@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // PHASE 3: Primitives
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+
+    // User Validation
+    function isValidUser(data) {
+      return data.uid == request.auth.uid 
+        && data.email is string && data.email.size() <= 128
+        && (data.displayName == null || (data.displayName is string && data.displayName.size() <= 64))
+        && (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 512))
+        && (data.updatedAt == null || data.updatedAt == request.time);
+    }
+
+    // Form Validation
+    function isValidForm(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() <= 128
+        && (data.description == null || (data.description is string && data.description.size() <= 1000))
+        && data.fields is list && data.fields.size() <= 50
+        && data.theme is map
+        && data.submitButtonText is string && data.submitButtonText.size() <= 64
+        && data.successMessage is string && data.successMessage.size() <= 512;
+    }
+
+    // Submission Validation
+    function isValidSubmission(data) {
+      return data.formId is string && data.formId.size() <= 128
+        && data.data is map
+        && data.submittedAt == request.time;
+    }
+
+    // -- COLLECTIONS --
+
+    // /users/{userId}
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow create: if isVerified() && userId == request.auth.uid && isValidUser(incoming())
+        && incoming().keys().hasAll(['uid', 'email']) && incoming().keys().size() <= 6;
+      allow update: if isOwner(userId) && isValidUser(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+    }
+
+    // /forms/{formId}
+    match /forms/{formId} {
+      allow get: if true; // Public access to form schema
+      allow list: if true; // Might want to restrict this or use where queries
+      
+      allow create: if isVerified() && isValidId(formId) && isValidForm(incoming())
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['id', 'ownerId', 'title', 'fields', 'theme', 'submitButtonText', 'successMessage', 'createdAt']);
+        
+      allow update: if isOwner(existing().ownerId) && isValidForm(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'fields', 'theme', 'submitButtonText', 'successMessage', 'updatedAt'])
+        );
+        
+      allow delete: if isOwner(existing().ownerId);
+
+      // Submissions
+      match /submissions/{submissionId} {
+        allow get: if isOwner(get(/databases/$(database)/documents/forms/$(formId)).data.ownerId);
+        allow list: if isOwner(get(/databases/$(database)/documents/forms/$(formId)).data.ownerId);
+        
+        allow create: if isValidId(submissionId) && isValidSubmission(incoming())
+          && exists(/databases/$(database)/documents/forms/$(formId))
+          && incoming().keys().hasAll(['formId', 'data', 'submittedAt'])
+          && incoming().keys().size() >= 3;
+      }
+    }
+    
+    // System Connection Test
+    match /system/connection_test {
+      allow read: if true;
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Type.link AI",
+  "description": "Infinite AI-powered form builder. Type your intent, watch it become interactive reality instantly.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API",
+    "AI-powered UI generation",
+    "Real-time form persistence",
+    "Interactive builder"
+  ]
+}
